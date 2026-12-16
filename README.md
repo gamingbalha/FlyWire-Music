@@ -83,7 +83,7 @@ The bars show how much more active a brain region is than at rest (×1 means the
 
 * Plug in the charger: on battery the simulation can run slower. The top right should show about **2,000 steps/s**.
 * Test the microphone once in the room where you use it.
-* The laptop volume does not change what the fly "hears": it gets the signal straight from the file.
+* When a song plays from a file, the laptop volume does not change what the fly "hears": it gets the signal straight from the file. In microphone mode, the fly hears only what reaches the microphone, so how loud and how close the music is matters.
 
 ### Troubleshooting
 

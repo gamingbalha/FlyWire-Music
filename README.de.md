@@ -83,7 +83,7 @@ Die Balken zeigen, wie viel aktiver eine Hirnregion gerade ist als in Ruhe (×1 
 
 * Laptop ans Ladekabel: Im Akkubetrieb kann die Simulation langsamer laufen. Oben rechts sollten etwa **2.000 Schritte/s** stehen.
 * Das Mikrofon einmal in dem Raum testen, in dem du es nutzt.
-* Die Lautstärke des Laptops ändert nichts an dem, was die Fliege „hört“: Sie bekommt das Signal direkt aus der Datei.
+* Spielt ein Song aus einer Datei, ändert die Lautstärke des Laptops nichts an dem, was die Fliege „hört“: Sie bekommt das Signal direkt aus der Datei. Beim Mikrofon hört die Fliege nur, was am Mikrofon ankommt; dann zählt, wie laut und wie nah die Musik ist.
 
 ### Wenn etwas nicht klappt
 
