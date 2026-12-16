@@ -1,0 +1,9 @@
+.venv/
+app/data/
+Music/
+__pycache__/
+.superpowers/
+.pytest_cache/
+flywire-data/
+.claude/
+.impeccable/

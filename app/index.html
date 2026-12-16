@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title data-i18n="app.title">FlyWire-Music</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="stage">
+    <header class="title">
+      <h1 data-i18n="app.title">FlyWire-Music</h1>
+      <button class="btn ghost small how" id="how" data-i18n="app.how">How does it work?</button>
+      <div class="segmented lang" role="radiogroup" aria-label="Language" data-i18n-aria="lang.aria">
+        <button role="radio" aria-checked="true" data-lang="en">EN</button>
+        <button role="radio" aria-checked="false" data-lang="de">DE</button>
+      </div>
+      <p class="status" aria-live="off">
+        <span><b id="st-neurons">–</b> <span data-i18n="stat.neurons">neurons</span></span>
+        <span><b id="st-steps">–</b> <span data-i18n="stat.steps">steps/s</span></span>
+        <span><b id="st-spikes">–</b> <span data-i18n="stat.spikes">spikes/s</span></span>
+      </p>
+    </header>
+    <canvas id="brain" aria-label="Fly brain: every dot is a neuron and lights up when it fires" data-i18n-aria="brain.aria"></canvas>
+    <section class="mood" aria-live="polite">
+      <p id="mood-text" data-i18n="status.loading">Loading the brain …</p>
+      <p class="caption" id="mood-caption" data-i18n="caption">Interpretation of the active circuits, not measured feelings</p>
+    </section>
+    <div class="overlay" id="overlay" hidden><p id="overlay-text"></p></div>
+  </main>
+
+  <aside class="panel">
+    <section>
+      <h2 data-i18n="songs.heading">Songs</h2>
+      <ul class="songs" id="songs"></ul>
+      <p class="empty" id="songs-empty" hidden data-i18n="songs.empty">No songs found in the Music folder. Copy MP3 files into it and reload the page (F5).</p>
+      <div class="file-row">
+        <label class="btn ghost" for="file-input" data-i18n="file.pick">Choose another file…</label>
+        <input type="file" id="file-input" accept="audio/*" hidden>
+        <span class="drop-hint" data-i18n="file.drop">or drag a song here</span>
+      </div>
+      <button class="btn ghost mic" id="mic" data-i18n="mic.button">🎤 Microphone</button>
+    </section>
+
+    <section>
+      <h2 data-i18n="mode.heading">How the fly hears</h2>
+      <div class="segmented" role="radiogroup" aria-label="Hearing mode" data-i18n-aria="mode.aria">
+        <button role="radio" aria-checked="true" data-mode="real" data-i18n="mode.real">Real fly</button>
+        <button role="radio" aria-checked="false" data-mode="translated" data-i18n="mode.translated">Translated</button>
+      </div>
+      <p class="mode-help" id="mode-help"></p>
+    </section>
+
+    <section class="transport">
+      <button class="btn play" id="play" disabled data-i18n="play.play">▶ Play</button>
+      <p class="now" id="now-playing" data-i18n="now.none">No song selected</p>
+    </section>
+
+    <section>
+      <h2 data-i18n="bars.heading">Activity compared with rest</h2>
+      <ul class="bars" id="bars"></ul>
+      <button class="btn ghost small" id="recalibrate" data-i18n="bars.recalibrate">Measure rest again</button>
+    </section>
+  </aside>
+
+  <dialog class="explain" id="explain">
+    <h2 data-i18n="app.how">How does it work?</h2>
+    <ul>
+      <li data-i18n-html="explain.item1"></li>
+      <li data-i18n-html="explain.item2"></li>
+      <li data-i18n-html="explain.item3"></li>
+      <li data-i18n-html="explain.item4"></li>
+    </ul>
+    <form method="dialog"><button class="btn" data-i18n="explain.close">Close</button></form>
+  </dialog>
+
+  <div class="dropzone" id="dropzone" hidden><p data-i18n="drop.release">Release the song here</p></div>
+
+  <div class="fatal" id="fatal" hidden>
+    <h2 data-i18n="fatal.heading">Brain data missing</h2>
+    <p data-i18n-html="fatal.body"></p>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
