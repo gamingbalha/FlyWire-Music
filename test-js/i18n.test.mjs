@@ -40,6 +40,14 @@ test("every mood and group key has text", () => {
   assert.equal(t("group.hoeren", {}, "en"), "Hearing");
 });
 
+test("every fatal screen has a heading and a body", () => {
+  for (const lang of ["en", "de"]) {
+    for (const kind of ["data", "webgl", "crash"]) {
+      for (const part of ["heading", "body"]) assert.ok(STRINGS[lang][`fatal.${kind}.${part}`], `${lang} fatal.${kind}.${part}`);
+    }
+  }
+});
+
 test("number format follows the language", () => {
   assert.equal(numberFormat({}, "en").format(139255), "139,255");
   assert.equal(numberFormat({}, "de").format(139255), "139.255");

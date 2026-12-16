@@ -90,6 +90,8 @@ Die Balken zeigen, wie viel aktiver eine Hirnregion gerade ist als in Ruhe (×1 
 | Problem | Lösung |
 |---|---|
 | „Gehirndaten fehlen“ | Die Gehirndaten wurden noch nicht erzeugt. Im Projektordner eine Eingabeaufforderung öffnen, `.venv\Scripts\python prep\build_data.py` ausführen (etwa 20 Sekunden), dann F5. |
+| „Dieser Browser kann das Gehirn nicht zeichnen“ | Dem Browser fehlt WebGL2. Einen aktuellen Chrome oder Edge nutzen, in den Einstellungen die Hardwarebeschleunigung einschalten, dann F5. |
+| „Etwas ist schiefgelaufen“ | Die App ist stehen geblieben. F5 drücken. Passiert es wieder, stehen die Details in der Browserkonsole (F12). |
 | „Keine Songs im Ordner Music gefunden“ | MP3 Dateien in den Ordner `Music` kopieren, dann F5. |
 | „Mikrofon nicht erlaubt“ | Im Browser links neben der Adresse auf das Schloss klicken, das Mikrofon erlauben, dann F5. |
 | Das schwarze Fenster meldet, dass „python“ nicht gefunden wurde | Python fehlt oder ist nicht im Pfad. Python 3.10 oder neuer installieren und bei der Installation „Add to PATH“ anhaken. |

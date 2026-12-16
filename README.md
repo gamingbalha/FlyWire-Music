@@ -90,6 +90,8 @@ The bars show how much more active a brain region is than at rest (×1 means the
 | Problem | Fix |
 |---|---|
 | "Brain data missing" | The brain data has not been built yet. Open a command prompt in the project folder, run `.venv\Scripts\python prep\build_data.py` (about 20 seconds), then press F5. |
+| "This browser can't draw the brain" | The browser has no WebGL2. Use a current Chrome or Edge, turn on hardware acceleration in its settings, then press F5. |
+| "Something went wrong" | The app stopped. Press F5. If it happens again, the details are in the browser console (F12). |
 | "No songs found in the Music folder" | Copy MP3 files into the `Music` folder, then press F5. |
 | "Microphone not allowed" | Click the lock icon left of the address in the browser, allow the microphone, then press F5. |
 | The black window says "python" was not found | Python is missing or not on the PATH. Install Python 3.10 or newer and tick "Add to PATH" during setup. |

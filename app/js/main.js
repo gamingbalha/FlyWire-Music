@@ -4,7 +4,7 @@ import { createAudio, FFT_SIZE } from "./audio.js";
 import { FeatureExtractor, BANDS } from "./audio-features.js";
 import { RegionMeter, displayRel } from "./regions.js";
 import { MoodPicker } from "./mood.js";
-import { initLang, setLang, getLang, show, numberFormat } from "./i18n.js";
+import { initLang, setLang, getLang, show, apply, numberFormat } from "./i18n.js";
 
 const $ = (id) => document.getElementById(id);
 // Created at use time, so they follow the active language.
@@ -32,6 +32,18 @@ function setupLangSwitch() {
   mark();
 }
 
+// kind: "data", "webgl" or "crash". Nothing behind the screen stays reachable, so the song stops too.
+function showFatal(kind, err) {
+  if (err) console.error(err);
+  if (audio) audio.stop();
+  const f = $("fatal");
+  for (const el of document.body.children) if (el !== f) el.inert = true; // keyboard and screen readers too
+  f.querySelector("h2").dataset.i18n = `fatal.${kind}.heading`;
+  f.querySelector("p").dataset.i18nHtml = `fatal.${kind}.body`;
+  apply(f);
+  f.hidden = false;
+}
+
 async function start() {
   initLang();
   setupLangSwitch();
@@ -39,7 +51,7 @@ async function start() {
   try {
     brain = await loadBrain();
   } catch (e) {
-    if (e instanceof DataMissingError || e instanceof TypeError) { $("fatal").hidden = false; return; }
+    if (e instanceof DataMissingError || e instanceof TypeError) { showFatal("data"); return; }
     throw e;
   }
   const { meta, pos, group, net } = brain;
@@ -50,13 +62,21 @@ async function start() {
   stats.neurons = meta.n;
   renderStats();
 
-  const renderer = createRenderer($("brain"), pos, group, colors);
+  let renderer;
+  try {
+    renderer = createRenderer($("brain"), pos, group, colors);
+  } catch (e) {
+    showFatal("webgl", e);
+    return;
+  }
   const meter = new RegionMeter(sizes);
   const mood = new MoodPicker();
   const bars = buildBars(meta.groups);
 
   // --- simulation worker
   const worker = new Worker(new URL("./sim-worker.js", import.meta.url), { type: "module" });
+  // fires when the worker file fails to load or the simulation throws
+  worker.onerror = (e) => { worker.terminate(); showFatal("crash", e.message || e); };
   let stepsAcc = 0, spikesAcc = 0, simSecAcc = 0, statT = performance.now();
   worker.onmessage = (e) => {
     const m = e.data;
@@ -262,4 +282,4 @@ function setupDrop() {
   });
 }
 
-start();
+start().catch((e) => showFatal("crash", e));
