@@ -1,12 +1,13 @@
 // Runs the brain simulation off the main thread, paced to (at most) real time.
-import { Sim, DEFAULT_PARAMS } from "./sim-core.js";
+import { Sim, DEFAULT_PARAMS, Watchdog } from "./sim-core.js";
 import { joBandAssignment } from "./audio-features.js";
 
 const FRAME_MS = 33; // how often spikes are sent to the page
 const WORK_MS = 12; // max continuous work per slice
 const MAX_LAG_MS = 250; // if we fall further behind, stop trying to catch up
 
-let sim = null, jo = null, joRates = null, running = true;
+let sim = null, jo = null, joRates = null, dog = null;
+let silent = true; // the page sends all zeros when nothing plays
 let dt = DEFAULT_PARAMS.dt;
 let simMsTotal = 0, wallRef = 0, simRef = 0;
 let pending = [], pendingSteps = 0, pendingSimMs = 0, lastPost = 0;
@@ -23,7 +24,6 @@ function post() {
 }
 
 function loop() {
-  if (!sim || !running) return;
   const start = performance.now();
   // how far simulated time may advance: never ahead of the wall clock
   let dueMs = (start - wallRef) - (simMsTotal - simRef);
@@ -39,6 +39,7 @@ function loop() {
     pendingSimMs += k * dt;
     simMsTotal += k * dt;
     dueMs -= k * dt;
+    if (dog.check(silent, sp.length, k * dt)) { sim.reset(); self.postMessage({ type: "reset" }); }
   }
   if (performance.now() - lastPost >= FRAME_MS) post();
   setTimeout(loop, 0);
@@ -52,6 +53,7 @@ self.onmessage = (e) => {
     sim = new Sim(m.net, params, (Math.random() * 2 ** 31) | 0);
     jo = joBandAssignment(m.jo.A, m.jo.B);
     joRates = new Float32Array(jo.idx.length);
+    dog = new Watchdog(m.net.n);
     sim.setDrive(jo.idx, joRates);
     wallRef = performance.now(); simRef = simMsTotal = 0; lastPost = wallRef;
     self.postMessage({ type: "ready" });
@@ -59,11 +61,6 @@ self.onmessage = (e) => {
   } else if (m.type === "drive" && sim) {
     for (let k = 0; k < jo.idx.length; k++) joRates[k] = m.rates[jo.band[k]];
     sim.setDrive(jo.idx, joRates);
-  } else if (m.type === "pause") {
-    running = false;
-  } else if (m.type === "resume" && !running) {
-    running = true;
-    wallRef = performance.now(); simRef = simMsTotal;
-    loop();
+    silent = !m.rates.some((r) => r > 0);
   }
 };

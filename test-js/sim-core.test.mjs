@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Sim, DEFAULT_PARAMS } from "../app/js/sim-core.js";
+import { Sim, DEFAULT_PARAMS, Watchdog } from "../app/js/sim-core.js";
 import { smallNet, randomNet, hasRealData, loadRealBrain } from "./helpers.mjs";
 
 function firstSpikeStep(sim, steps, who) {
@@ -125,4 +125,58 @@ test("loud input for 20 s never tips the brain into runaway", { skip: !real && "
       assert.ok(l / size < 0.1, `seed ${seed}: memory circuits at ${(l / size).toFixed(2)} Hz after ${s} s`);
     }
   }
+});
+
+// Neuron 0 kicks neuron 1 once; then 1 and 2 keep exciting each other, like a tiny runaway.
+function kickedLoop() {
+  const sim = new Sim(smallNet([[0, 1, 200], [1, 2, 200], [2, 1, 200]], 3));
+  sim.setDrive(Uint32Array.of(0), Float32Array.of(20000)); // first step: neuron 0 fires
+  sim.step(1);
+  sim.setDrive(Uint32Array.of(0), Float32Array.of(0));
+  return sim;
+}
+
+test("reset puts a firing brain back to rest", () => {
+  const sim = kickedLoop();
+  assert.ok(sim.step(2000).length > 50, "the loop should keep itself going");
+  sim.reset();
+  assert.equal(sim.step(2000).length, 0);
+  sim.setDrive(Uint32Array.of(0), Float32Array.of(20000)); // and it still reacts afterwards
+  assert.ok(sim.step(200).length > 0);
+});
+
+test("watchdog flags firing that outlasts half a second of silence", () => {
+  const dog = new Watchdog(1000);
+  let firedAt = -1;
+  for (let ms = 10; ms <= 2000 && firedAt < 0; ms += 10) if (dog.check(true, 10, 10)) firedAt = ms; // 1 Hz per neuron
+  assert.ok(firedAt > 500 && firedAt <= 1000, `fired at ${firedAt} ms`);
+});
+
+test("watchdog leaves the brain alone while it hears something or falls quiet", () => {
+  const dog = new Watchdog(1000);
+  for (let ms = 0; ms < 5000; ms += 10) assert.equal(dog.check(false, 10, 10), false, "loud input");
+  for (let ms = 0; ms < 5000; ms += 10) assert.equal(dog.check(true, ms < 100 ? 10 : 0, 10), false, "echo, then quiet");
+});
+
+test("watchdog catches a real runaway, and reset ends it", { skip: !real && "no app/data" }, () => {
+  // At restShift 1.5 the brain tipped by chance; with seed 7 after about 4 s of loud input.
+  const sim = new Sim(real.net, { ...DEFAULT_PARAMS, restShift: 1.5 }, 7);
+  const dog = new Watchdog(real.net.n);
+  sim.setDrive(joIdx, new Float32Array(joIdx.length).fill(150));
+  sim.step(12000);
+  sim.setDrive(joIdx, new Float32Array(joIdx.length));
+  let fired = false;
+  for (let s = 0; s < 100 && !fired; s++) fired = dog.check(true, sim.step(20).length, 10); // 1 s of silence
+  assert.ok(fired, "runaway not caught within 1 s of silence");
+  sim.reset();
+  assert.equal(sim.step(2000).length, 0);
+});
+
+test("watchdog never resets a normal real brain after loud input", { skip: !real && "no app/data" }, () => {
+  const sim = new Sim(real.net, DEFAULT_PARAMS, 7);
+  const dog = new Watchdog(real.net.n);
+  sim.setDrive(joIdx, new Float32Array(joIdx.length).fill(150));
+  for (let s = 0; s < 400; s++) assert.equal(dog.check(false, sim.step(20).length, 10), false); // 4 s loud
+  sim.setDrive(joIdx, new Float32Array(joIdx.length));
+  for (let s = 0; s < 300; s++) assert.equal(dog.check(true, sim.step(20).length, 10), false); // 3 s of silence
 });

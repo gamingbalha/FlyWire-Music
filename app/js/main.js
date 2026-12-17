@@ -19,6 +19,7 @@ let audio = null, fx = null;
 let current = null; // {name, url?, file?} or {mic: true}
 let calibrating = false, calSimSec = 0;
 let zeroSent = false;
+let stopped = false; // set by showFatal: nothing keeps running behind the error screen
 const stats = { neurons: null, steps: null, spikes: null };
 
 function renderStats() {
@@ -35,6 +36,7 @@ function setupLangSwitch() {
 // kind: "data", "webgl" or "crash". Nothing behind the screen stays reachable, so the song stops too.
 function showFatal(kind, err) {
   if (err) console.error(err);
+  stopped = true;
   if (audio) audio.stop();
   const f = $("fatal");
   for (const el of document.body.children) if (el !== f) el.inert = true; // keyboard and screen readers too
@@ -51,7 +53,7 @@ async function start() {
   try {
     brain = await loadBrain();
   } catch (e) {
-    if (e instanceof DataMissingError || e instanceof TypeError) { showFatal("data"); return; }
+    if (e instanceof DataMissingError) { showFatal("data"); return; }
     throw e;
   }
   const { meta, pos, group, net } = brain;
@@ -81,6 +83,8 @@ async function start() {
   worker.onmessage = (e) => {
     const m = e.data;
     if (m.type === "ready") { startCalibration(); return; }
+    // the watchdog put a runaway brain back to rest; a rest measurement that saw it starts over
+    if (m.type === "reset") { if (calibrating) startCalibration(); return; }
     if (m.type !== "frame") return;
     renderer.flash(m.spikes);
     meter.add(m.spikes, group);
@@ -150,6 +154,7 @@ async function start() {
   const zeros = new Float32Array(BANDS);
   let lastFrame = performance.now(), lastUi = 0;
   function frame(now) {
+    if (stopped) return;
     const dt = Math.min(0.1, (now - lastFrame) / 1000);
     lastFrame = now;
     if (audio && audio.playing && !calibrating) {
@@ -169,6 +174,10 @@ async function start() {
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
+  // A hidden tab gets no frames, so the fly would keep hearing the last sound level.
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) { worker.postMessage({ type: "drive", rates: zeros }); zeroSent = true; }
+  });
 
   function updateUi(now) {
     const wall = (now - statT) / 1000;
@@ -183,7 +192,7 @@ async function start() {
     meta.groups.forEach((g) => (byKey[g.key] = rel[g.id]));
     for (const b of bars) {
       const r = rel[b.id];
-      b.fill.style.transform = `scaleX(${Math.max(0, Math.min(1, Math.log10(Math.max(r, 1)) / BAR_LOG_MAX))})`;
+      b.fill.style.transform = `translateX(${100 * (Math.max(0, Math.min(1, Math.log10(Math.max(r, 1)) / BAR_LOG_MAX)) - 1)}%)`;
       b.val.textContent = `×${fmt1().format(displayRel(r))}`;
     }
     if (!calibrating) setMood(mood.pick(byKey, now / 1000).key);
@@ -234,8 +243,15 @@ async function choose(song, button) {
     if (song.url) await audio.playUrl(song.url);
     else await audio.playFile(song.file);
   } catch (e) {
-    show($("now-playing"), "now.error", { name: song.name });
+    playFailed(song, e);
   }
+}
+
+// AbortError only means a newer song or a pause took over; NotAllowedError means the
+// browser waits for a first click on the page before it plays sound.
+function playFailed(song, e) {
+  if (current !== song || e.name === "AbortError") return;
+  show($("now-playing"), e.name === "NotAllowedError" ? "now.blocked" : "now.error", { name: song.name });
 }
 
 async function useMic() {
@@ -265,7 +281,15 @@ async function togglePlay() {
   }
   if (audio.playing) audio.pause();
   else if (audio.element.ended || audio.source === "none") await choose(current, document.querySelector('.songs button[aria-current="true"]'));
-  else await audio.resume();
+  else {
+    const song = current;
+    try {
+      await audio.resume();
+      if (current === song) show($("now-playing"), "now.song", { name: song.name });
+    } catch (e) {
+      playFailed(song, e);
+    }
+  }
 }
 
 function setupDrop() {

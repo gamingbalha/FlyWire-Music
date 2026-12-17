@@ -108,7 +108,8 @@ h2 { font-size: 15px; font-weight: 500; color: var(--muted); margin-bottom: 10px
 .bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
 .bars li { display: grid; grid-template-columns: 128px 1fr 54px; align-items: center; gap: 10px; font-size: 14px; }
 .bars .track { display: block; height: 8px; border-radius: 4px; background: #221c3f; overflow: hidden; }
-.bars .fill { display: block; height: 100%; width: 100%; border-radius: 4px; transform: scaleX(0); transform-origin: left; transition: transform 0.25s linear; }
+/* the full bar slides in from the left: its round end is never squeezed, and sliding needs no layout work */
+.bars .fill { display: block; height: 100%; width: 100%; border-radius: 4px; transform: translateX(-100%); transition: transform 0.25s linear; }
 .bars .val { font-family: var(--display); text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
 
 button:focus-visible, label.btn:focus-within, .btn:focus-visible { outline: 2px solid var(--hear); outline-offset: 2px; }

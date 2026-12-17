@@ -82,3 +82,50 @@ def test_path_traversal_blocked(running):
 
 def test_busy_port_reuses_running_app(running):
     assert server.main(["--port", str(running), "--no-browser"]) == 0
+
+
+def test_head_matches_get_without_body(running):
+    song = "/music/" + urllib.parse.quote("Café – Naïve.MP3")
+    for path in ["/", "/api/songs", song]:
+        url = f"http://127.0.0.1:{running}{path}"
+        with urllib.request.urlopen(url) as r:
+            body = r.read()
+        with urllib.request.urlopen(urllib.request.Request(url, method="HEAD")) as r:
+            assert r.status == 200, path
+            assert r.headers["Content-Length"] == str(len(body)), path
+            assert r.read() == b"", path
+
+
+def test_head_serves_nothing_outside_the_app(running, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)  # the default handler would serve the current folder
+    (tmp_path / "secret.txt").write_text("x")
+    req = urllib.request.Request(f"http://127.0.0.1:{running}/secret.txt", method="HEAD")
+    with pytest.raises(urllib.error.HTTPError) as e:
+        urllib.request.urlopen(req)
+    assert e.value.code == 404
+
+
+def _report(httpd, err):
+    try:
+        raise err
+    except Exception:
+        httpd.handle_error(None, ("127.0.0.1", 1))
+
+
+def test_browser_hanging_up_prints_no_traceback(capsys):
+    httpd = server.make_server(free_port())
+    try:
+        for err in (ConnectionResetError(), ConnectionAbortedError(), BrokenPipeError()):
+            _report(httpd, err)
+    finally:
+        httpd.server_close()
+    assert capsys.readouterr().err == ""
+
+
+def test_other_server_errors_still_print(capsys):
+    httpd = server.make_server(free_port())
+    try:
+        _report(httpd, ValueError("boom"))
+    finally:
+        httpd.server_close()
+    assert "ValueError: boom" in capsys.readouterr().err

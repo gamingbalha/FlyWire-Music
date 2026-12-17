@@ -36,7 +36,8 @@ export function createAudio() {
   async function playSrc(src) {
     useElement();
     el.src = src;
-    await ctx.resume();
+    // Not awaited: before the first click on the page this waits for one, and play() says why.
+    ctx.resume();
     await el.play();
   }
 

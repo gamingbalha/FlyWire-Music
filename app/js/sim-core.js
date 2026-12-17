@@ -115,6 +115,16 @@ export class Sim {
     this.out[outLen] = i;
   }
 
+  /** Back to rest: no input current, no spikes in flight. The drive stays as it is. */
+  reset() {
+    this.v.fill(this.p.vRest);
+    this.g.fill(0);
+    this.refUntil.fill(-1);
+    for (const s of this.ring) s.len = 0;
+    this.inActive.fill(0); // with activeLen 0, a neuron still marked here would never be updated again
+    this.activeLen = 0;
+  }
+
   /** Advance k steps; returns the indices that spiked (with repeats). */
   step(k) {
     this.outLen = 0;
@@ -207,5 +217,27 @@ export class Sim {
     this.active = nextAct; this.nextActive = act; this.activeLen = nextLen;
     this.t = t + 1;
     this.outLen = outLen;
+  }
+}
+
+// Without input the brain is silent again within about 0.1 s. If it still fires at RUNAWAY_HZ
+// after QUIET_MS of silence, it keeps itself going (a runaway) and needs a reset.
+const QUIET_MS = 500;
+const RUNAWAY_HZ = 0.01; // per neuron; the same bar as the "calms down" test
+
+export class Watchdog {
+  constructor(n) { this.n = n; this.quietMs = 0; this.winMs = 0; this.spikes = 0; }
+
+  /** Call once per simulated slice; true means: reset the brain now. */
+  check(silent, spikes, ms) {
+    if (!silent) { this.quietMs = this.winMs = this.spikes = 0; return false; }
+    this.quietMs += ms;
+    if (this.quietMs <= QUIET_MS) return false;
+    this.winMs += ms;
+    this.spikes += spikes;
+    if (this.winMs < QUIET_MS) return false;
+    const hz = this.spikes / this.n / (this.winMs / 1000);
+    this.winMs = this.spikes = 0;
+    return hz >= RUNAWAY_HZ;
   }
 }

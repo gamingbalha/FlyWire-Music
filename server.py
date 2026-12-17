@@ -57,7 +57,10 @@ def make_handler(app_dir: Path, music_dir: Path):
             self.send_header("Cache-Control", "no-store")
             super().end_headers()
 
-        def do_GET(self):
+        def do_HEAD(self):
+            self.do_GET(head=True)  # the same answer as GET, without the body
+
+        def do_GET(self, head=False):
             path = urllib.parse.unquote(urllib.parse.urlsplit(self.path).path)
             if path == "/api/songs":
                 body = json.dumps(list_songs(music_dir), ensure_ascii=False).encode("utf-8")
@@ -65,7 +68,8 @@ def make_handler(app_dir: Path, music_dir: Path):
                 self.send_header("Content-Type", "application/json; charset=utf-8")
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
-                self.wfile.write(body)
+                if not head:
+                    self.wfile.write(body)
                 return
             if path.startswith("/music/"):
                 target = _inside(music_dir, path[len("/music/"):])
@@ -77,9 +81,9 @@ def make_handler(app_dir: Path, music_dir: Path):
             if target is None or not target.is_file():
                 self.send_error(HTTPStatus.NOT_FOUND)
                 return
-            self._send_file(target)
+            self._send_file(target, head)
 
-        def _send_file(self, target: Path):
+        def _send_file(self, target: Path, head: bool):
             size = target.stat().st_size
             ctype = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
             start, end = 0, size - 1
@@ -106,6 +110,8 @@ def make_handler(app_dir: Path, music_dir: Path):
             self.send_header("Accept-Ranges", "bytes")
             self.send_header("Content-Length", str(length))
             self.end_headers()
+            if head:
+                return
             with open(target, "rb") as f:
                 f.seek(start)
                 remaining = length
@@ -133,6 +139,12 @@ class _ExclusiveServer(ThreadingHTTPServer):
             import socket
             self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
         super().server_bind()
+
+    def handle_error(self, request, client_address):
+        # The browser hung up, for example while seeking in a song: nothing broke on our side.
+        if isinstance(sys.exc_info()[1], ConnectionError):
+            return
+        super().handle_error(request, client_address)
 
 
 def make_server(port: int, app_dir: Path = APP_DIR, music_dir: Path = MUSIC_DIR) -> ThreadingHTTPServer:
